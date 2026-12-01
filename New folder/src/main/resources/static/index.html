@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Transaction history</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: "Segoe UI", sans-serif;
+            background: #f4f6f8;
+            color: #1c2430;
+        }
+
+        body {
+            margin: 0;
+        }
+
+        main {
+            max-width: 1100px;
+            margin: 0 auto;
+            padding: 32px 20px 48px;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 16px;
+            margin-bottom: 16px;
+        }
+
+        h1 {
+            margin: 0 0 4px;
+            font-size: 1.6rem;
+            font-weight: 650;
+        }
+
+        .lede {
+            margin: 0 0 20px;
+            color: #5c6b7a;
+        }
+
+        form {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 12px 16px;
+            padding: 16px;
+            background: #fff;
+            border: 1px solid #d9e0e7;
+            border-radius: 8px;
+        }
+
+        label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.82rem;
+            color: #3d4b59;
+        }
+
+        input, select, button, a.button {
+            font: inherit;
+        }
+
+        input, select {
+            padding: 8px 10px;
+            border: 1px solid #c5d0db;
+            border-radius: 6px;
+            background: #fff;
+        }
+
+        .actions {
+            display: flex;
+            align-items: end;
+            gap: 8px;
+        }
+
+        button, a.button {
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid #1f6feb;
+            background: #1f6feb;
+            color: #fff;
+            text-decoration: none;
+            cursor: pointer;
+        }
+
+        button.secondary, a.button.secondary {
+            background: #fff;
+            color: #1f6feb;
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: default;
+        }
+
+        .status {
+            min-height: 1.4em;
+            margin: 14px 0;
+            color: #5c6b7a;
+        }
+
+        .status.error {
+            color: #a12622;
+        }
+
+        .table-wrap {
+            overflow-x: auto;
+            background: #fff;
+            border: 1px solid #d9e0e7;
+            border-radius: 8px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 10px 12px;
+            text-align: left;
+            white-space: nowrap;
+            border-bottom: 1px solid #e6edf3;
+        }
+
+        th {
+            font-size: 0.78rem;
+            letter-spacing: 0.02em;
+            text-transform: uppercase;
+            color: #5c6b7a;
+            background: #f8fafc;
+        }
+
+        td.amount, th.amount {
+            text-align: right;
+        }
+
+        tr:last-child td {
+            border-bottom: 0;
+        }
+
+        .credit {
+            color: #0b7a43;
+        }
+
+        .debit {
+            color: #1c2430;
+        }
+
+        .pager {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        @media (max-width: 800px) {
+            form {
+                grid-template-columns: 1fr 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+<main>
+    <header>
+        <div>
+            <h1>Transaction history</h1>
+            <p id="who" class="lede">Loading your account…</p>
+        </div>
+        <button id="logout" class="secondary" type="button">Log out</button>
+    </header>
+
+    <form id="filters">
+        <label>Period
+            <select id="period" name="period">
+                <option value="LAST_TWO_MONTHS">Last two months</option>
+                <option value="LAST_MONTH">Last month</option>
+                <option value="MONTH_BEFORE_LAST">Month before last</option>
+            </select>
+        </label>
+        <label>From
+            <input id="fromDate" name="fromDate" type="date">
+        </label>
+        <label>To
+            <input id="toDate" name="toDate" type="date">
+        </label>
+        <label>Min amount
+            <input id="minAmount" name="minAmount" type="number" min="0" step="0.01">
+        </label>
+        <label>Max amount
+            <input id="maxAmount" name="maxAmount" type="number" min="0" step="0.01">
+        </label>
+        <label>Page size
+            <select id="size" name="size">
+                <option value="10">10</option>
+                <option value="20" selected>20</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+            </select>
+        </label>
+        <div class="actions">
+            <button type="submit">Search</button>
+            <a id="export" class="button secondary" href="#">Export CSV</a>
+        </div>
+    </form>
+
+    <p id="status" class="status"></p>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+            <tr>
+                <th>When</th>
+                <th>Reference</th>
+                <th>Type</th>
+                <th>Status</th>
+                <th class="amount">Amount</th>
+                <th>Payer</th>
+                <th>Payee</th>
+                <th>Remarks</th>
+            </tr>
+            </thead>
+            <tbody id="rows"></tbody>
+        </table>
+    </div>
+
+    <div class="pager">
+        <button id="prev" class="secondary" type="button" disabled>Previous</button>
+        <span id="pageLabel">Page 1</span>
+        <button id="next" class="secondary" type="button" disabled>Next</button>
+    </div>
+</main>
+<script>
+    const form = document.querySelector("#filters");
+    const rows = document.querySelector("#rows");
+    const status = document.querySelector("#status");
+    const prev = document.querySelector("#prev");
+    const next = document.querySelector("#next");
+    const pageLabel = document.querySelector("#pageLabel");
+    const exportLink = document.querySelector("#export");
+    const who = document.querySelector("#who");
+    const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+    const when = new Intl.DateTimeFormat("en-IN", {
+        timeZone: "UTC",
+        dateStyle: "medium",
+        timeStyle: "short"
+    });
+
+    let page = 0;
+
+    form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        page = 0;
+        load();
+    });
+    prev.addEventListener("click", () => {
+        if (page > 0) {
+            page -= 1;
+            load();
+        }
+    });
+    next.addEventListener("click", () => {
+        page += 1;
+        load();
+    });
+
+    function query(includePage) {
+        const params = new URLSearchParams();
+        for (const field of ["period", "fromDate", "toDate", "minAmount", "maxAmount", "size"]) {
+            const value = document.querySelector("#" + field).value.trim();
+            if (value) {
+                params.set(field, value);
+            }
+        }
+        if (includePage) {
+            params.set("page", String(page));
+        }
+        return params;
+    }
+
+    function endpoint(path, includePage) {
+        return "/api/v1/transactions" + path + "?" + query(includePage);
+    }
+
+    function csrfToken() {
+        const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+        return match ? decodeURIComponent(match[1]) : "";
+    }
+
+    document.querySelector("#logout").addEventListener("click", async () => {
+        const body = new URLSearchParams();
+        body.set("_csrf", csrfToken());
+        await fetch("/logout", { method: "POST", body, credentials: "same-origin" });
+        window.location = "/login.html";
+    });
+
+    async function load() {
+        exportLink.href = endpoint("/export", false);
+        status.className = "status";
+        status.textContent = "Loading…";
+        prev.disabled = true;
+        next.disabled = true;
+
+        try {
+            const response = await fetch(endpoint("", true), { credentials: "same-origin" });
+            if (response.status === 401) {
+                window.location = "/login.html";
+                return;
+            }
+            const body = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                throw new Error(body.detail || body.title || "Search failed");
+            }
+            render(body);
+        } catch (error) {
+            rows.replaceChildren();
+            status.className = "status error";
+            status.textContent = error.message;
+            pageLabel.textContent = "Page " + (page + 1);
+        }
+    }
+
+    function render(result) {
+        const transactions = result.transactions || [];
+        rows.replaceChildren(...transactions.map((txn) => {
+            const tr = document.createElement("tr");
+            tr.append(
+                cell(when.format(new Date(txn.createdAt))),
+                cell(txn.transactionRef),
+                cell(txn.type, txn.type === "CREDIT" ? "credit" : "debit"),
+                cell(txn.status),
+                cell(money.format(txn.amount), "amount"),
+                cell(txn.payerVpa),
+                cell(txn.payeeVpa),
+                cell(txn.remarks || "")
+            );
+            return tr;
+        }));
+
+        if (transactions.length === 0) {
+            const tr = document.createElement("tr");
+            const td = document.createElement("td");
+            td.colSpan = 8;
+            td.textContent = "No transactions match these filters.";
+            tr.append(td);
+            rows.append(tr);
+        }
+
+        status.className = "status";
+        status.textContent = transactions.length + (transactions.length === 1 ? " transaction" : " transactions");
+        pageLabel.textContent = "Page " + (page + 1);
+        prev.disabled = page === 0;
+        next.disabled = !result.hasNext;
+    }
+
+    function cell(text, className) {
+        const td = document.createElement("td");
+        if (className) {
+            td.className = className;
+        }
+        td.textContent = text;
+        return td;
+    }
+
+    async function start() {
+        const response = await fetch("/api/v1/me", { credentials: "same-origin" });
+        if (response.status === 401) {
+            window.location = "/login.html";
+            return;
+        }
+        if (!response.ok) {
+            who.textContent = "Could not load your account.";
+            return;
+        }
+        const profile = await response.json();
+        who.textContent = profile.displayName + " · " + profile.accountId + ". Dates must fall inside the selected period.";
+        load();
+    }
+
+    start();
+</script>
+</body>
+</html>

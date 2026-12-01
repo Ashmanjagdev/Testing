@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in</title>
+    <style>
+        :root {
+            color-scheme: light;
+            font-family: "Segoe UI", sans-serif;
+            background: #f4f6f8;
+            color: #1c2430;
+        }
+
+        body {
+            margin: 0;
+        }
+
+        main {
+            max-width: 420px;
+            margin: 10vh auto;
+            padding: 24px;
+            background: #fff;
+            border: 1px solid #d9e0e7;
+            border-radius: 8px;
+        }
+
+        h1 {
+            margin: 0 0 8px;
+            font-size: 1.4rem;
+        }
+
+        p {
+            margin: 0 0 16px;
+            color: #5c6b7a;
+        }
+
+        form {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        label {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            font-size: 0.82rem;
+        }
+
+        input, button {
+            font: inherit;
+        }
+
+        input {
+            padding: 8px 10px;
+            border: 1px solid #c5d0db;
+            border-radius: 6px;
+        }
+
+        button {
+            margin-top: 4px;
+            padding: 8px 14px;
+            border-radius: 6px;
+            border: 1px solid #1f6feb;
+            background: #1f6feb;
+            color: #fff;
+            cursor: pointer;
+        }
+
+        .message {
+            min-height: 1.2em;
+            color: #a12622;
+        }
+    </style>
+</head>
+<body>
+<main>
+    <h1>Sign in</h1>
+    <form method="post" action="/login">
+        <input type="hidden" name="_csrf" id="csrf">
+        <label>Username
+            <input name="username" autocomplete="username" required>
+        </label>
+        <label>Password
+            <input name="password" type="password" autocomplete="current-password" required>
+        </label>
+        <button type="submit">Sign in</button>
+    </form>
+</main>
+<script>
+    const params = new URLSearchParams(window.location.search);
+    const message = document.querySelector("#message");
+    if (params.has("error")) {
+        message.textContent = "Unknown username or password.";
+    } else if (params.has("logout")) {
+        message.textContent = "You have signed out.";
+        message.style.color = "#5c6b7a";
+    }
+    const match = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/);
+    document.querySelector("#csrf").value = match ? decodeURIComponent(match[1]) : "";
+</script>
+</body>
+</html>
